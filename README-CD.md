@@ -103,3 +103,11 @@ sudo systemctl enable --now webhook
 systemctl status webhook
 ```
 The status shows `active (running)` and `enabled`.
+
+## Part 3 - Sending Payload with GitHub Webhook
+
+### Configuring a GitHub Webhook
+
+In the repository under **Settings → Webhooks** I added a webhook with the following fields:
+
+- **Payload URL
