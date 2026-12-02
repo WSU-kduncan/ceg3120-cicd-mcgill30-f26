@@ -64,3 +64,42 @@ To check the site is being served, I open `http://<elastic-ip>` in a browser.
 3. Starts a new container in the background with `--restart unless-stopped`
 
 To test it, I ran `docker ps` before and after running the script and the container ID changes after the script runs.
+
+## Part 2 - Webhook Listener
+
+### Configuring a `Webhook` Listener on the EC2 Instance
+
+Used [adnanh's `webhook`](https://github.com/adnanh/webhook) to listen for requests from GitHub on the instance.
+
+```bash
+sudo apt-get install -y webhook
+webhook -version
+```
+
+`webhook -version` then confirms the install
+
+**Definition file:** [`deployment/hooks.json`](deployment/hooks.json) defines one hook with the ID `redeploy`. When the rulls pass it runs the refresh script. But only triggers when the following are true:
+
+- The request's `X-Hub-Signature-256` header matches the signature of the body, made with a shared secret. This is how we confirm that the request came from GitHub.
+- The `X-GitHub-Event` header is `workflow_run`.
+- The payload's `action` is `completed`.
+- The payload's `workflow_run.conclusion` is `success` so a failed build would never redeploy.
+
+## Configuring a `webhook` Service on the EC2 Instance
+
+[`deployment/webhook.service`](deployment/webhook.service) is a `systemd` unit file placed at `/etc/systemd/system/webhook.service`:
+
+- `After=network.target docker.service` starts it after the network and docker are up
+- `User=ubuntu` runs it as the account that's in the `docker` group so that the script is able to run Docker commands.
+- `ExecStart` runs `webhook` with the hook definition file.
+- `Restart=on-failure` restarts it if it crashes.
+- `WantedBy=multi-user.target` makes it start upon boot once enabled.
+
+To enable and start it:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now webhook
+systemctl status webhook
+```
+The status shows `active (running)` and `enabled`.
