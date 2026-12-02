@@ -92,6 +92,10 @@ Resources:
           FromPort: '9000'
           ToPort: '9000'
           CidrIp: 153.66.245.240/32 # Webook home
+        - IpProtocol: tcp
+          FromPort: '9000'
+          ToPort: '9000'
+          CidrIp: 130.108.0.0/16 # Webook WSU
         - IpProtocol: tcp # GitHub webhook IP ranges
           FromPort: '9000'
           ToPort: '9000'
