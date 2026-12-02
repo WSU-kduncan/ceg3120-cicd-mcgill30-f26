@@ -38,7 +38,7 @@
             "value": "completed",
             "parameter":
             {
-              "source": "header",
+              "source": "payload",
               "name": "action"
             }
           }
