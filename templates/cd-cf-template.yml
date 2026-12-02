@@ -1,39 +1,35 @@
 AWSTemplateFormatVersion: 2010-09-09
 Description: >-
-   EC2 instance in public subnet with an elastic IP, installs Docker to host the containter from project 6 alongside a webhook listener.
+   EC2 instance in public subnet with an elastic IP, installs Docker to host the container from project 6 alongside a webhook listener.
 Parameters:
   KeyName:
     Description: Name of an existing EC2 KeyPair to enable SSH access to the instance
     Type: 'AWS::EC2::KeyPair::KeyName'
     ConstraintDescription: must be the name of an existing EC2 KeyPair.
-  HomeIp:
-    Description: Home public ipv4 address for ssh and testing webhooks
-    Type: String
-    AllowedPattern: '^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$'
 Mappings:
   AWSRegionAMI: # AMI for Ubuntu server in each supported region 
     us-east-1:   # N. Virginia
-      HVM64: ami-09e67e426f25ce0d7 # TODO use AMI ID of Ubuntu 24 or newer or Amazon Linux 2 or newer
+      HVM64: ami-014035e58e83d7505 #Ubuntu Server 24.04 LTS (HVM)
 Resources:
   VPC:
     Type: 'AWS::EC2::VPC'
     Properties:
-      CidrBlock: 10.0.0.0/16 # TODO: check CIDR block
+      CidrBlock: 10.0.0.0/16
       Tags:
         - Key: Application
           Value: !Ref 'AWS::StackId'
         - Key: Name
-          Value: LB-VPC
+          Value: CD-VPC
   PublicSubnet:
     Type: 'AWS::EC2::Subnet'
     Properties:
       VpcId: !Ref VPC
-      CidrBlock: 10.0.0.0/24 # TODO: take note of the subnet range
+      CidrBlock: 10.0.0.0/24
       Tags:
         - Key: Application
           Value: !Ref 'AWS::StackId'
         - Key: Name
-          Value: LB-public-subnet
+          Value: CD-public-subnet
   InternetGateway:
     Type: 'AWS::EC2::InternetGateway'
     Properties:
@@ -41,7 +37,7 @@ Resources:
         - Key: Application
           Value: !Ref 'AWS::StackId'
         - Key: Name
-          Value: LB-ig
+          Value: CD-ig
   AttachGateway:
     Type: 'AWS::EC2::VPCGatewayAttachment'
     Properties:
@@ -55,7 +51,7 @@ Resources:
         - Key: Application
           Value: !Ref 'AWS::StackId'
         - Key: Name
-          Value: LB-public-rt
+          Value: CD-public-rt
   PublicRouteToIG:
     Type: 'AWS::EC2::Route'
     DependsOn: AttachGateway
@@ -68,69 +64,100 @@ Resources:
     Properties:
       SubnetId: !Ref PublicSubnet
       RouteTableId: !Ref PublicRouteTable
-  ProxyIPAddress:
+  AppIPAddress:
     Type: 'AWS::EC2::EIP'
     DependsOn: AttachGateway
     Properties:
       Domain: vpc
-      InstanceId: !Ref ProxyInstance
+      InstanceId: !Ref AppInstance
   SecurityGroup:
     Type: 'AWS::EC2::SecurityGroup'
     Properties:
       VpcId: !Ref VPC
-      GroupDescription: Enable SSH access from trusted sources.  Port 80 or 443 access from appropraite sources
+      GroupDescription: Allow SSH from home and WSU IPs, site from anywhere, allow webhook from GitHub and home
       SecurityGroupIngress:
         - IpProtocol: tcp
           FromPort: '22'
           ToPort: '22'
-          CidrIp: 10.0.0.0/16 #TODO: update to refer to correct VPC block
+          CidrIp: 153.66.245.240/32 # SSH Home
         - IpProtocol: tcp
           FromPort: '22'
           ToPort: '22'
-          CidrIp: 130.108.0.0/16  # WSU CIDR
+          CidrIp: 130.108.0.0/16  # SSH WSU
         - IpProtocol: tcp
-          FromPort: '22'
-          ToPort: '22'
-          CidrIp: 0.0.0.0/0  # TODO Replace with home / trusted public IP
-          # TODO add rule(s) for port 80 access
+          FromPort: '80'
+          ToPort: '80'
+          CidrIp: 0.0.0.0/0  # site anywhere
+        - IpProtocol: tcp
+          FromPort: '9000'
+          ToPort: '9000'
+          CidrIp: 153.66.245.240/32 # Webook home
+        - IpProtocol: tcp # GitHub webhook IP ranges
+          FromPort: '9000'
+          ToPort: '9000'
+          CidrIp: 9.234.106.48/28
+        - IpProtocol: tcp
+          FromPort: '9000'
+          ToPort: '9000'
+          CidrIp: 9.234.98.160/28
+        - IpProtocol: tcp
+          FromPort: '9000'
+          ToPort: '9000'
+          CidrIp: 9.234.98.176/28
+        - IpProtocol: tcp
+          FromPort: '9000'
+          ToPort: '9000'
+          CidrIp: 192.30.252.0/22
+        - IpProtocol: tcp
+          FromPort: '9000'
+          ToPort: '9000'
+          CidrIp: 185.199.108.0/22
+        - IpProtocol: tcp
+          FromPort: '9000'
+          ToPort: '9000'
+          CidrIp: 140.82.112.0/20
+        - IpProtocol: tcp
+          FromPort: '9000'
+          ToPort: '9000'
+          CidrIp: 143.55.64.0/20 
       Tags: 
         - Key: Name
-          Value: LB-sg
-  ProxyInstance:
+          Value: CD-sg
+  AppInstance:
     Type: 'AWS::EC2::Instance'
     DependsOn: PublicRouteToIG
     Properties:
       ImageId: !FindInMap [AWSRegionAMI, !Ref "AWS::Region", HVM64]
-      InstanceType: t2.micro
+      InstanceType: t2.medium
       KeyName: !Ref KeyName
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 30
+            VolumeType: gp3
       Tags:
         - Key: Application
           Value: !Ref 'AWS::StackId'
         - Key: Name
-          Value: proxy
+          Value: cd-app
       NetworkInterfaces:
         - GroupSet:
             - !Ref SecurityGroup
+          AssociatePublicIpAddress: 'true'            
           DeviceIndex: '0'
           DeleteOnTermination: 'true'
           SubnetId: !Ref PublicSubnet
-          PrivateIpAddress: 10.0.0.10 # TODO - must be valid for public subnet
+          PrivateIpAddress: 10.0.0.10 
       UserData:
         Fn::Base64:
           !Sub |
             #!/bin/bash -xe
-            apt-get update && \
-            # TODO need to install haproxy
-            apt-get install -y git && \
-            hostnamectl set-hostname proxy && \
-            reboot
-      UserData:
-        Fn::Base64:
-          !Sub |
-            #!/bin/bash -xe
-            apt-get update && \
-            # TODO install docker
-            apt-get install -y git && \
-            # TODO give it a hostname - hostnamectl  && \
-            # TODO pull & run your website container
-            reboot
+            apt-get update
+            apt-get install -y docker.io git
+            systemctl enable --now docker
+            usermod -aG docker ubuntu
+            hostnamectl set-hostname cd-app
+Outputs:
+  ElasticIP:
+    Value: !Ref AppIPAddress
+
