@@ -110,4 +110,10 @@ The status shows `active (running)` and `enabled`.
 
 In the repository under **Settings → Webhooks** I added a webhook with the following fields:
 
-- **Payload URL
+- **Payload URL:** `http://100.62.137.164:9000/hooks/redeploy`
+- **Content type:** `application/json`
+- **Secret:** the same secret that is in `deployment/hooks.json`
+- **SSL verification:** enabled
+- **Event trigger:** only on workflow runs
+
+The chosen event trigger (workflow run) allows GitHub to send one whenever a workflow run changes state. The hook rules defined by the configuration file will only accept one that with `action: completed` and `workflow_run.conclusion: success`. So the payload will only arrive after the GitHub action fires and the image is pushed to DockerHub. 
