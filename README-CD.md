@@ -168,3 +168,49 @@ For further verification I sent a request without a signature. Webhook then retu
 | **Verifying the sender** | `X-Hub-Signature-256` | Post  to a defined URL |
 
 For this deployment I would choose GitHub webhook because the current pipleine already runs through GitHub Actions. With GitHub webhook the event only arrives when the run completes successfully, and the recieving server is more capable of verifying the source of the payload with a shared secret.
+
+## Testing and Proof
+
+### 1. Instance and Security Group
+![EC2 inbound rules](images/cd-01-ec2Inbound.png)
+
+### 2. Docker on the instance
+![Docker without sudo](images/cd-02-dockerNoSudo.png)
+
+### 3. Site from my image
+![Container running](images/cd-03-containerRunning.png)
+
+### 4. Refresh script
+![docker ps after running refresh.sh](images/cd-04-afterScript.png)
+
+### 6. Hook loaded
+![webhook log showing hook loaded](images/cd-06-webhook.png)
+
+### 7. Service
+![Restart policy](images/cd-07-restartPolicy.png)
+
+### 8. Payload delivery
+![GitHub recent deliveries](images/cd-08-recentDelivery.png)
+
+### 9. Negative test
+![Unsigned request rejected](images/cd-09-negativeTest.png)
+
+### 10. End to end
+![Before the tag push](images/cd-10a-before.png)
+![After the tag push](images/cd-10b-after.png)
+
+## Sources
+
+- [adnanh's `webhook`](https://github.com/adnanh/webhook) – installing the listener and understanding hook definitions.
+- [`webhook` Hook Rules](https://github.com/adnanh/webhook/blob/master/docs/Hook-Rules.md) – writing the signature check and the match rules in `hooks.json`.
+- [GitHub – Creating webhooks](https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks) – configuring the repository webhook.
+- [GitHub – Validating webhook deliveries](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries) – how `X-Hub-Signature-256` works.
+- [GitHub – Webhook events and payloads](https://docs.github.com/en/webhooks/webhook-events-and-payloads) – comparing events to choose `workflow_run`.
+- [GitHub – Viewing webhook deliveries](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/viewing-webhook-deliveries) – verifying deliveries.
+- [Docker – DockerHub webhooks](https://docs.docker.com/docker-hub/repos/manage/webhooks/) – comparing DockerHub webhooks with GitHub webhooks.
+- [Linux Handbook – How to Create a `systemd` Service](https://linuxhandbook.com/create-systemd-services/) – writing `webhook.service`.
+- [GitHub API meta endpoint](https://api.github.com/meta) – GitHub's webhook IP ranges (`hooks` list) for the security group.
+
+### Generative AI Use
+
+I used **Claude (Anthropic)** as a troubleshooting aid when I was having trouble getting `hooks.json` to successfully trigger. There was a simple mixup of the `X-GitHub-Event` and `action` parmeter sources with header vs. payload being in the wrong position, but Claude was quick to point out this mistake. 
