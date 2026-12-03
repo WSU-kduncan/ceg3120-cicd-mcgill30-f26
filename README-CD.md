@@ -174,30 +174,49 @@ For this deployment I would choose GitHub webhook because the current pipleine a
 ### 1. Instance and Security Group
 ![EC2 inbound rules](images/cd-01-ec2Inbound.png)
 
+The EC2 instance is running, and its Security Group allows SSH, the site on port 80, and the `webhook` port 9000.
+
 ### 2. Docker on the instance
 ![Docker without sudo](images/cd-02-dockerNoSudo.png)
+
+Docker installed, and `docker ps` runing without `sudo`.
 
 ### 3. Site from my image
 ![Container running](images/cd-03-containerRunning.png)
 
+The container from my DockerHub image is running, and the site loads at the instance's public IP.
+
 ### 4. Refresh script
 ![docker ps after running refresh.sh](images/cd-04-afterScript.png)
+
+After running `refresh.sh`, `docker ps` shows a new container ID running the `latest` image.
 
 ### 6. Hook loaded
 ![webhook log showing hook loaded](images/cd-06-webhook.png)
 
+Webhook log shows the definition file loaded and the `redeploy` hook available.
+
 ### 7. Service
-![Restart policy](images/cd-07-restartPolicy.png)
+![webhook service status after reboot](images/cd-07-restartPolicy.png)
+`systemctl status webhook` shows the service is enabled and active (running)
 
 ### 8. Payload delivery
 ![GitHub recent deliveries](images/cd-08-recentDelivery.png)
 
+GitHub's recent deliveries shows a successful delivery of the `workflow_run`.
+
 ### 9. Negative test
 ![Unsigned request rejected](images/cd-09-negativeTest.png)
 
+A request without a valid signature was rejected
+
 ### 10. End to end
 ![Before the tag push](images/cd-10a-before.png)
+
+Before pushing a new tag, `docker ps` and the site show the current container ID and the old version of the site.
+
 ![After the tag push](images/cd-10b-after.png)
+After pushing a new tag, `docker ps` shows a new container ID and the site shows my change.
 
 ## Sources
 
