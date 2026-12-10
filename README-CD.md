@@ -159,6 +159,21 @@ Addionaly, on the instance a `docker ps` before a payload delivery and one after
 
 For further verification I sent a request without a signature. Webhook then returned `Hook rules were not satisified`. Additionaly the container ID did not change when running `docker ps` before and after the request.
 
+### How the hook definition ties in to GitHub payload delivery
+
+The GitHub webhook settings and the `deployment/hooks.json` must agree with eachother
+
+| Webhook setting (what GitHub sends) | Where it is in `hooks.json` | What it does |
+|---|---|---|
+| URL ends in `/hooks/redeploy` | `"id": "redeploy"` | URL ending in hook's id allows request to be routed to this hook |
+| Secret | The secret in the `payload-hmac-sha256` rule | Sends the result in the `X-Hub-Signature-256` header, then `webhook` rejects the request if it does not match |
+| Event selected: Workflow runs | `X-GitHub-Event` header must equal the `workflow_run` | Only the chosen event is accepted |
+| The workflow run finished | Payload `action` must equal `completed` | Ignores runs that are only requested or in progress |
+| The workflow run's result | Payload `workflow_run.conclusion` must equal `success` | So a failed build never gets redeployed |
+| Content type `application/json` | fields are read as JSON | Lets `webhook` find `action` and `workflow_run.conclusion` |
+
+When all four of these rules pass, `webhook` runs the `refresh.sh` which pulls `latest` and replaces the container. If any rule fails, the log shows `Hook rules were not satisfied`.
+
 ### GitHub Webhooks vs. DockerHub Webhooks
 
 | | GitHub webhook | DockerHub webhook |
